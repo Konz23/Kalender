@@ -9,8 +9,9 @@ Eine React/TypeScript-App mit zwei Ansichten:
   Uhrzeiten. Aufgaben mit fester Uhrzeit werden als Fixpunkte eingeplant,
   alle anderen füllen die Zeit dazwischen lückenlos auf.
 
-Termine und Aufgaben landen gemeinsam im Kalender: Planer-Aufgaben werden
-dort automatisch als Zeitblöcke angezeigt.
+Der Kalender zeigt ausschließlich manuell angelegte Termine. Umgekehrt
+fließen Kalendertermine als feste Zeitblöcke in den Tagesplan des Planers
+ein – der Scheduler ordnet die Aufgaben effizient darum herum an.
 
 Die Reihenfolge-Logik liegt in `src/lib/taskRules.ts` (Regeln je Kategorie)
 und `src/lib/scheduler.ts` (Berechnung des Tagesplans). Alle Daten werden
@@ -24,3 +25,22 @@ npm run dev      # Dev-Server
 npm run build    # Produktions-Build (tsc + vite build)
 npm run lint      # Oxlint
 ```
+
+## Docker
+
+Multi-Stage-Build: Node baut die statischen Dateien, nginx liefert sie aus.
+
+```bash
+docker compose up --build
+# App läuft danach unter http://localhost:8080
+```
+
+Ohne Compose direkt mit Docker:
+
+```bash
+docker build -t kalender .
+docker run --rm -p 8080:80 kalender
+```
+
+Da alle Daten im `localStorage` des Browsers liegen, ist der Container
+zustandslos – es gibt kein Datenverzeichnis, das gemountet werden müsste.
