@@ -1,4 +1,5 @@
-import type { PlannerTask, ScheduledItem, TaskCategory } from "../types";
+import type { CalendarEvent, PlannerTask, ScheduledItem, TaskCategory } from "../types";
+import { CATEGORY_COLORS, CATEGORY_LABELS } from "../types";
 import { matchRank } from "./taskRules";
 import { minutesToTime, timeToMinutes } from "./time";
 
@@ -27,53 +28,90 @@ function sortFlexible(tasks: PlannerTask[]): PlannerTask[] {
   });
 }
 
+interface FixedBlock {
+  start: number;
+  end: number;
+  scheduled: ScheduledItem;
+}
+
+function fixedTaskBlock(task: PlannerTask): FixedBlock {
+  const start = timeToMinutes(task.fixedStartTime!);
+  const end = start + task.durationMinutes;
+  return {
+    start,
+    end,
+    scheduled: {
+      id: task.id,
+      title: task.title,
+      start: minutesToTime(start),
+      end: minutesToTime(end),
+      color: CATEGORY_COLORS[task.category],
+      categoryLabel: CATEGORY_LABELS[task.category],
+      fixed: true,
+      done: task.done,
+      kind: "task",
+      taskId: task.id,
+    },
+  };
+}
+
+function eventBlock(event: CalendarEvent): FixedBlock {
+  return {
+    start: timeToMinutes(event.startTime),
+    end: timeToMinutes(event.endTime),
+    scheduled: {
+      id: event.id,
+      title: event.title,
+      start: event.startTime,
+      end: event.endTime,
+      color: event.color || "#4f8cff",
+      categoryLabel: "Termin",
+      fixed: true,
+      done: false,
+      kind: "event",
+    },
+  };
+}
+
 /**
- * Baut aus allen Aufgaben eines Tages einen konkreten Zeitplan:
- * - Aufgaben mit fester Uhrzeit werden als Fixpunkte eingesetzt.
+ * Baut aus den Aufgaben und Terminen eines Tages einen konkreten Zeitplan:
+ * - Kalendertermine und Aufgaben mit fester Uhrzeit werden als Fixpunkte eingesetzt.
  * - Alle anderen Aufgaben werden in effizienter Reihenfolge (siehe taskRules)
- *   lückenlos ab dem Tagesbeginn eingeplant, wobei Fixtermine ausgespart werden.
+ *   lückenlos ab dem Tagesbeginn eingeplant, wobei Fixpunkte ausgespart werden.
  */
-export function computeDaySchedule(tasks: PlannerTask[], dayStart: string): ScheduledItem[] {
+export function computeDaySchedule(
+  tasks: PlannerTask[],
+  events: CalendarEvent[],
+  dayStart: string,
+): ScheduledItem[] {
   const open = tasks.filter((t) => !t.done);
-  const fixed = open
-    .filter((t) => t.fixedStartTime)
-    .sort((a, b) => timeToMinutes(a.fixedStartTime!) - timeToMinutes(b.fixedStartTime!));
+  const fixedTasks = open.filter((t) => t.fixedStartTime);
   const flexible = sortFlexible(open.filter((t) => !t.fixedStartTime));
 
-  const fixedIntervals = fixed.map((t) => {
-    const start = timeToMinutes(t.fixedStartTime!);
-    return { start, end: start + t.durationMinutes, task: t };
-  });
+  const fixedBlocks = [...fixedTasks.map(fixedTaskBlock), ...events.map(eventBlock)].sort(
+    (a, b) => a.start - b.start,
+  );
 
   const result: ScheduledItem[] = [];
   let cursor = timeToMinutes(dayStart);
   let fixedIdx = 0;
 
   const pushFixed = () => {
-    const f = fixedIntervals[fixedIdx];
-    result.push({
-      id: f.task.id,
-      title: f.task.title,
-      start: minutesToTime(f.start),
-      end: minutesToTime(f.end),
-      category: f.task.category,
-      fixed: true,
-      done: f.task.done,
-      taskId: f.task.id,
-    });
+    const f = fixedBlocks[fixedIdx];
+    result.push(f.scheduled);
     cursor = Math.max(cursor, f.end);
     fixedIdx++;
   };
 
   for (const task of flexible) {
-    while (fixedIdx < fixedIntervals.length && fixedIntervals[fixedIdx].start <= cursor) {
+    while (fixedIdx < fixedBlocks.length && fixedBlocks[fixedIdx].start <= cursor) {
       pushFixed();
     }
     let start = cursor;
     let end = start + task.durationMinutes;
     while (
-      fixedIdx < fixedIntervals.length &&
-      intervalsOverlap(start, end, fixedIntervals[fixedIdx].start, fixedIntervals[fixedIdx].end)
+      fixedIdx < fixedBlocks.length &&
+      intervalsOverlap(start, end, fixedBlocks[fixedIdx].start, fixedBlocks[fixedIdx].end)
     ) {
       pushFixed();
       start = cursor;
@@ -84,15 +122,17 @@ export function computeDaySchedule(tasks: PlannerTask[], dayStart: string): Sche
       title: task.title,
       start: minutesToTime(start),
       end: minutesToTime(end),
-      category: task.category,
+      color: CATEGORY_COLORS[task.category],
+      categoryLabel: CATEGORY_LABELS[task.category],
       fixed: false,
       done: task.done,
+      kind: "task",
       taskId: task.id,
     });
     cursor = end;
   }
 
-  while (fixedIdx < fixedIntervals.length) {
+  while (fixedIdx < fixedBlocks.length) {
     pushFixed();
   }
 
@@ -106,9 +146,11 @@ export function computeDaySchedule(tasks: PlannerTask[], dayStart: string): Sche
       title: t.title,
       start: t.fixedStartTime ?? "",
       end: "",
-      category: t.category,
+      color: CATEGORY_COLORS[t.category],
+      categoryLabel: CATEGORY_LABELS[t.category],
       fixed: Boolean(t.fixedStartTime),
       done: true,
+      kind: "task",
       taskId: t.id,
     });
   }

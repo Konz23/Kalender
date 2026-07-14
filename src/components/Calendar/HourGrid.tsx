@@ -1,5 +1,5 @@
 import { useData } from "../../context/DataContext";
-import { getDayAgenda } from "../../lib/agenda";
+import { getDayEvents } from "../../lib/agenda";
 import { dayOfMonth, timeToMinutes, todayKey, weekdayLabel } from "../../lib/time";
 
 const HOUR_START = 6;
@@ -12,7 +12,7 @@ interface HourGridProps {
 }
 
 export function HourGrid({ dates, onSelectDate }: HourGridProps) {
-  const { events, tasks, dayStart } = useData();
+  const { events } = useData();
   const hours = Array.from({ length: HOUR_END - HOUR_START + 1 }, (_, i) => i + HOUR_START);
   const today = todayKey();
   const bodyHeight = HOUR_HEIGHT * hours.length;
@@ -42,7 +42,7 @@ export function HourGrid({ dates, onSelectDate }: HourGridProps) {
         </div>
         <div className="hour-grid-days-row">
           {dates.map((date) => {
-            const agenda = getDayAgenda(date, events, tasks, dayStart);
+            const agenda = getDayEvents(date, events);
             return (
               <div key={date} className="hour-grid-day-column" style={{ height: bodyHeight }}>
                 {hours.map((h) => (
@@ -62,7 +62,7 @@ export function HourGrid({ dates, onSelectDate }: HourGridProps) {
                   return (
                     <div
                       key={item.id}
-                      className={`hour-grid-block${item.done ? " hour-grid-block-done" : ""}`}
+                      className="hour-grid-block"
                       style={{ top, height, background: item.color }}
                       title={`${item.start}–${item.end} ${item.title}`}
                     >

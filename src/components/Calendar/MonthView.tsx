@@ -1,5 +1,5 @@
 import { useData } from "../../context/DataContext";
-import { getDayAgenda } from "../../lib/agenda";
+import { getDayEvents } from "../../lib/agenda";
 import {
   addDays,
   dayOfMonth,
@@ -18,7 +18,7 @@ interface MonthViewProps {
 }
 
 export function MonthView({ monthAnchor, onSelectDate }: MonthViewProps) {
-  const { events, tasks, dayStart } = useData();
+  const { events } = useData();
   const firstOfMonth = startOfMonth(monthAnchor);
   const gridStart = startOfWeek(firstOfMonth);
   const totalDays = daysInMonth(monthAnchor);
@@ -45,7 +45,7 @@ export function MonthView({ monthAnchor, onSelectDate }: MonthViewProps) {
       </div>
       <div className="month-grid">
         {cells.map((date) => {
-          const agenda = getDayAgenda(date, events, tasks, dayStart);
+          const agenda = getDayEvents(date, events);
           const inMonth = isSameMonth(date, monthAnchor);
           const isToday = date === today;
           return (

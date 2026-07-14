@@ -60,10 +60,12 @@ export interface ScheduledItem {
   title: string;
   start: string; // "HH:mm"
   end: string; // "HH:mm"
-  category: TaskCategory;
+  color: string;
+  categoryLabel: string;
   fixed: boolean;
   done: boolean;
-  taskId: string;
+  kind: "task" | "event";
+  taskId?: string;
 }
 
 export type CalendarView = "month" | "week" | "day";
